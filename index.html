@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MYX Ribbon Gallery</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#030304}
+html,body{height:100%;margin:0;background:var(--bg);overflow:hidden;font-family:Unbounded,system-ui,sans-serif;color:#fff}
+body{touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+#drop{position:fixed;left:50%;top:50%;z-index:2;width:min(300px,62vw);aspect-ratio:1.3;transform:translate(-50%,-50%) rotate(-1.2deg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;cursor:pointer;border-radius:14px;
+  background:rgba(255,255,255,.07);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1.5px dashed rgba(255,255,255,.35);
+  transition:transform .3s,background .3s,opacity .5s}
+#drop:hover,#drop.over{background:rgba(255,255,255,.14);transform:translate(-50%,-50%) rotate(0) scale(1.04)}
+#drop b{font-weight:900;font-size:22px;letter-spacing:.04em;background:linear-gradient(90deg,#ff2d87,#ff7a2b,#d4ff3a,#19d3c5,#2f6bff,#8b3dff);-webkit-background-clip:text;background-clip:text;color:transparent}
+#drop small{font-size:11px;opacity:.6}
+#drop.gone{opacity:0;pointer-events:none}
+#add{position:fixed;right:20px;bottom:20px;z-index:2;display:none;padding:10px 16px;border-radius:99px;cursor:pointer;font:inherit;font-size:12px;color:#fff;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.3);backdrop-filter:blur(8px)}
+#add.on{display:block}
+input{display:none}
+</style>
+</head>
+<body>
+<canvas id="gl" tabindex="0" aria-label="Ribbon photo gallery"></canvas>
+<label id="drop"><b>upload</b><small>drop images or click</small><input id="file" type="file" accept="image/*" multiple></label>
+<label id="add">+ add images<input id="file2" type="file" accept="image/*" multiple></label>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const TEXT='MYNTRA MYX 2026';
+const MYX=['#ff2d87','#ff4d3d','#ff7a2b','#8b3dff','#2f6bff','#19d3c5','#3fe86b','#d4ff3a'];
+const SEG=240,SPEED=.22;               // SPEED: world units / second, left to right
+
+// ---------- three ----------
+const canvas=document.getElementById('gl');
+const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(35,1,.05,50);
+const HALF=Math.tan(THREE.MathUtils.degToRad(17.5));
+let visH=2.5,visW=4;
+
+// ---------- textures (from reference) ----------
+function loopGradient(ctx,w){const g=ctx.createLinearGradient(0,0,w,0);[...MYX,MYX[0]].forEach((c,i,a)=>g.addColorStop(i/(a.length-1),c));return g}
+const PAL={pink:['#ff4fb8','#ff2d6f','#e0158f','#ff8ad8','#ff2d87'],lime:['#e6ff3a','#7dff4a','#19d39a','#c8ff2e','#f4ff6a']};
+function palGradient(x,w,cols){const g=x.createLinearGradient(0,0,w,0);[...cols,cols[0]].forEach((c,i,a)=>g.addColorStop(i/(a.length-1),c));return g}
+function ribbonTex(kind){
+  const H=320,fs=H*.74;
+  const m=document.createElement('canvas').getContext('2d');m.font=`900 ${fs}px Unbounded, "Arial Black", Impact, sans-serif`;
+  const unit=TEXT+'  •  ';let W=Math.ceil(m.measureText(unit).width);const sx=Math.min(1,4096/W);W=Math.ceil(W*sx);
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.font=m.font;
+  x.fillStyle='#050507';x.fillRect(0,0,W,H);x.fillStyle=palGradient(x,W,PAL[kind]);
+  x.save();x.scale(sx,1);x.textBaseline='middle';x.fillText(unit,0,H*.54);x.restore();
+  const v=x.createLinearGradient(0,0,0,H);v.addColorStop(0,'rgba(255,255,255,.18)');v.addColorStop(.5,'rgba(255,255,255,0)');v.addColorStop(1,'rgba(0,0,0,.25)');
+  x.globalCompositeOperation='source-atop';x.fillStyle=v;x.fillRect(0,0,W,H);
+  const t=new THREE.CanvasTexture(c);t.wrapS=THREE.RepeatWrapping;t.anisotropy=8;t.userData={aspect:W/H};return t;
+}
+function gradTex(){const c=document.createElement('canvas');c.width=512;c.height=4;const x=c.getContext('2d');x.fillStyle=loopGradient(x,512);x.fillRect(0,0,512,4);const t=new THREE.CanvasTexture(c);t.wrapS=THREE.RepeatWrapping;return t}
+let grad;
+
+// ---------- ribbons (satin shader from reference) ----------
+const ribbonVS=`varying vec2 vUv;varying vec3 vN;varying vec3 vV;
+void main(){vUv=uv;vN=normalMatrix*normal;vec4 mv=modelViewMatrix*vec4(position,1.);vV=-mv.xyz;gl_Position=projectionMatrix*mv;}`;
+const ribbonFS=`uniform sampler2D map;uniform float off,time;varying vec2 vUv;varying vec3 vN;varying vec3 vV;
+vec3 rainbow(float t){return .5+.5*cos(6.2832*(t+vec3(0.,.33,.67)));}
+void main(){vec3 c=texture2D(map,vec2(vUv.x+off,vUv.y)).rgb;
+ vec3 n=normalize(vN)*(gl_FrontFacing?1.:-1.);vec3 V=normalize(vV);
+ vec3 L1=normalize(vec3(.3,.8,.9)),L2=normalize(vec3(-.7,-.2,.6));
+ float d=max(dot(n,L1),0.)*.6+max(dot(n,L2),0.)*.25;
+ float sheen=pow(max(dot(n,normalize(L1+V)),0.),6.)*.85+pow(max(dot(n,normalize(L2+V)),0.),5.)*.35;
+ float glint=pow(max(dot(n,normalize(L1+V)),0.),70.)*.7;
+ float lum=dot(c,vec3(.3,.59,.11));
+ vec3 col=c*(.9+.45*d)*1.08+vec3(sheen*(1.-lum*.75)+glint);
+ float fres=pow(1.-abs(dot(n,V)),3.);
+ float edge=smoothstep(.07,0.,min(vUv.y,1.-vUv.y));
+ vec3 film=rainbow(vUv.x*.08+dot(n,V)*1.3+time*.05);
+ col+=film*(edge*.95+fres*.22);
+ float sw=fract(vUv.x*.09-time*.22);
+ float band=exp(-pow((sw-.5)*9.,2.))*(.35+.65*pow(max(dot(n,normalize(L1+V)),0.),2.));
+ col+=vec3(1.,.97,.99)*band*.55*(1.-lum*.5)+film*band*.25;
+ gl_FragColor=vec4(col,1.);}`;
+const ribbons=[];
+function makeRibbon(i,tex){
+  const n=(SEG+1)*2,g=new THREE.BufferGeometry(),idx=[];
+  const pos=new Float32Array(n*3),nor=new Float32Array(n*3),uv=new Float32Array(n*2);
+  for(let k=0;k<SEG;k++){const a=2*k;idx.push(a,a+1,a+2,a+1,a+3,a+2)}
+  g.setIndex(idx);g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('normal',new THREE.BufferAttribute(nor,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+  const mat=new THREE.ShaderMaterial({uniforms:{map:{value:tex},off:{value:i*.37},time:{value:0}},vertexShader:ribbonVS,fragmentShader:ribbonFS,side:THREE.DoubleSide});
+  const mesh=new THREE.Mesh(g,mat);mesh.frustumCulled=false;scene.add(mesh);
+  return {i,mesh,g,pos,nor,uv,mat,asp:tex.userData.aspect,P:new Float32Array((SEG+1)*3),TW:new Float32Array(SEG+1)};
+}
+const fract1=v=>v-Math.floor(v),smooth01=v=>(v=Math.max(0,Math.min(1,v)),v*v*(3-2*v));
+let shockT=-1;const shockW=new THREE.Vector2(),wc=new THREE.Vector2(0,-9);
+// k=0 top ribbon (behind the pictures), k=1 bottom ribbon (in front, overlaps them like the sketch)
+function ribbonPt(k,s,t,o){
+  let x=(s-.5)*visW*2.8,y,z,tw;
+  if(k===0){y=visH*.33+.3*Math.sin(s*4.2-t*.45)+.08*Math.sin(s*9-t*.8)-(s-.5)*.9;z=-.9+.55*Math.sin(s*3.1-t*.35);tw=.45*Math.sin(s*3.4-t*.4)+.2}
+  else{y=-visH*.31+.28*Math.sin(s*3.6-t*.42)+.07*Math.sin(s*8.5-t*.75)+(s-.5)*.7;z=.65+.45*Math.sin(s*2.4-t*.32);tw=.4*Math.sin(s*2.8-t*.36)+.3}
+  if(shockT>=0&&shockT<2){const R=shockT*4.2,d=Math.hypot(x-shockW.x,y-shockW.y),f=Math.exp(-((d-R)**2)/.12)*(1-shockT/2);z+=f*.55;y+=f*.1;tw+=f*.9}
+  {const dx=x-wc.x,dy=y-wc.y,f=Math.exp(-(dx*dx+dy*dy)/.3);y+=dy/(Math.abs(dy)+.2)*f*.18;z+=f*.35;tw+=f*1.1}   // hover: ribbon lifts and rolls under cursor
+  const fc=fract1(t*.06+k*.37)*2.2-.7;tw+=6.2832*smooth01((s-fc)/.38);
+  o.x=x;o.y=y;o.z=z;o.tw=tw;
+}
+const tmp={};
+function buildRibbon(r,width,t){
+  const P=r.P,TW=r.TW,pos=r.pos,nor=r.nor,uv=r.uv,h=width/2;let arc=0;
+  for(let k=0;k<=SEG;k++){ribbonPt(r.i,k/SEG,t,tmp);P[k*3]=tmp.x;P[k*3+1]=tmp.y;P[k*3+2]=tmp.z;TW[k]=tmp.tw}
+  for(let k=0;k<=SEG;k++){
+    const a=Math.max(0,k-1),b=Math.min(SEG,k+1);
+    let tx=P[b*3]-P[a*3],ty=P[b*3+1]-P[a*3+1],tz=P[b*3+2]-P[a*3+2];let l=Math.hypot(tx,ty,tz)||1;tx/=l;ty/=l;tz/=l;
+    let sx=ty,sy=-tx,sz=0;l=Math.hypot(sx,sy)||1;sx/=l;sy/=l;                     // up = +z
+    const c=Math.cos(TW[k]),sn=Math.sin(TW[k]),cx=ty*sz-tz*sy,cy=tz*sx-tx*sz,cz=tx*sy-ty*sx;
+    const qx=sx*c+cx*sn,qy=sy*c+cy*sn,qz=sz*c+cz*sn,nx=qy*tz-qz*ty,ny=qz*tx-qx*tz,nz=qx*ty-qy*tx;
+    if(k>0)arc+=Math.hypot(P[k*3]-P[k*3-3],P[k*3+1]-P[k*3-2],P[k*3+2]-P[k*3-1]);
+    const i6=k*6;
+    pos[i6]=P[k*3]+qx*h;pos[i6+1]=P[k*3+1]+qy*h;pos[i6+2]=P[k*3+2]+qz*h;
+    pos[i6+3]=P[k*3]-qx*h;pos[i6+4]=P[k*3+1]-qy*h;pos[i6+5]=P[k*3+2]-qz*h;
+    nor[i6]=nor[i6+3]=nx;nor[i6+1]=nor[i6+4]=ny;nor[i6+2]=nor[i6+5]=nz;
+    const u=arc/(width*r.asp);uv[k*4]=u;uv[k*4+1]=0;uv[k*4+2]=u;uv[k*4+3]=1;
+  }
+  r.g.attributes.position.needsUpdate=r.g.attributes.normal.needsUpdate=r.g.attributes.uv.needsUpdate=true;
+}
+
+// ---------- picture cards: photo + rainbow dot-dither on hover (photo shader from reference) ----------
+const VS=`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
+const CARD_FS=`uniform sampler2D map,grad;uniform float time,hover,asp,op;uniform vec2 mouse;uniform vec4 crop;varying vec2 vUv;
+vec2 T(vec2 u){return crop.xy+u*crop.zw;}
+void main(){vec3 c=texture2D(map,T(vUv)).rgb;
+  vec3 g=texture2D(grad,vec2(fract(vUv.y*.9+vUv.x*.35-time*.4),.5)).rgb;
+  if(!gl_FrontFacing){vec2 q=fract(gl_FragCoord.xy/7.)-.5;gl_FragColor=vec4(mix(g*.25,g*1.2,step(length(q),.33)),op);return;}   // back: halftone
+  vec3 col=c;
+  vec2 n=vec2(46.*asp,46.),gp=vUv*n,cuv=(floor(gp)+.5)/n;
+  float lc=dot(texture2D(map,T(cuv)).rgb,vec3(.3,.59,.11)),rad=.1+.42*sqrt(lc),dd=length(fract(gp)-.5);
+  float dt=1.-smoothstep(rad-.05,rad+.05,dd);
+  vec3 gc=texture2D(grad,vec2(fract(cuv.y*.8+cuv.x*.45-time*.25),.5)).rgb;
+  float dist=distance(vUv*vec2(asp,1.),mouse*vec2(asp,1.));
+  float k=hover*smoothstep(.6,.05,dist);                         // dither blooms around the cursor
+  float m=hover*smoothstep(.45,0.,dist);
+  vec3 rb=.5+.5*cos(6.2832*(vUv.x*.9+vUv.y*.6-time*.18+vec3(0.,.33,.67)));
+  col=mix(col,1.-(1.-col)*(1.-rb*.75),m*.5);
+  col=mix(col,gc*dt*1.25,k*.9);
+  float e=min(min(vUv.x,1.-vUv.x)*asp,min(vUv.y,1.-vUv.y));      // thin white border
+  col=mix(vec3(.96),col,step(.025,e));
+  gl_FragColor=vec4(col,op);}`;
+const cards=[];
+function addCard(tex,img){
+  const ia=img.width/img.height,a=Math.max(.68,Math.min(1.35,ia));   // card aspect clamped, image cover-cropped into it
+  const crop=ia>a?new THREE.Vector4((1-a/ia)/2,0,a/ia,1):new THREE.Vector4(0,(1-ia/a)/2,1,ia/a);
+  const mat=new THREE.ShaderMaterial({transparent:true,side:THREE.DoubleSide,
+    uniforms:{map:{value:tex},grad:{value:grad},time:{value:0},hover:{value:0},asp:{value:a},op:{value:0},mouse:{value:new THREE.Vector2(.5,.5)},crop:{value:crop}},
+    vertexShader:VS,fragmentShader:CARD_FS});
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(a,1),mat);mesh.rotation.order='ZYX';scene.add(mesh);
+  const r=k=>{const s=Math.sin(cards.length*127.1+k*311.7)*43758.5453;return s-Math.floor(s)};
+  cards.push({mesh,mat,a,tilt:(r(1)-.5)*.5,bob:r(2)*6.28,dy:(r(3)-.5)*.12,tw:0,twv:0,hov:0,x:0});
+  layout();
+}
+let SLOT=1.2,LOOP=4,scroll=0;
+function layout(){                     // evenly space cards; loop length covers the screen even with one picture
+  const H=visH*.42;SLOT=0;for(const c of cards)SLOT=Math.max(SLOT,c.a*H*1.18);
+  LOOP=Math.max(cards.length*SLOT,visW+SLOT*1.5);
+  const gap=LOOP/cards.length;cards.forEach((c,i)=>{c.x=i*gap;c.mesh.scale.setScalar(H)});
+}
+
+// ---------- background: ordered-dither field (from reference) ----------
+const bgScene=new THREE.Scene(),bgCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+const bgMat=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,
+  uniforms:{shock:{value:-1},spos:{value:new THREE.Vector2(.5,.5)},time:{value:0},res:{value:new THREE.Vector2(1,1)},mouse:{value:new THREE.Vector2(.5,.5)},boost:{value:0},grad:{value:null},px:{value:3}},
+  vertexShader:`void main(){gl_Position=vec4(position.xy,0.,1.);}`,
+  fragmentShader:`uniform float time,boost,px,shock;uniform vec2 spos,res,mouse;uniform sampler2D grad;
+  float b2(vec2 a){a=floor(a);return fract(dot(a,vec2(.5,a.y*.75)));}
+  float b8(vec2 a){return b2(.25*a)*.0625+b2(.5*a)*.25+b2(a);}
+  void main(){vec2 cell=floor(gl_FragCoord.xy/px),uv=cell*px/res,asp=vec2(res.x/res.y,1.);
+    float f=.5+.25*sin(uv.x*3.1+time*.11)*sin(uv.y*2.3-time*.09)+.25*sin((uv.x+uv.y)*4.7-time*.07);
+    f*=.25+.75*pow(1.-uv.y,1.6);
+    f+=.55*exp(-length((uv-mouse)*asp)*5.)*(.6+boost);
+    float sr=shock<0.?0.:exp(-pow((length((uv-spos)*asp)-shock)*9.,2.))*max(0.,1.-shock*.6);
+    f=f*(.45+.5*boost)+sr*1.1;
+    float on=step(b8(cell)*.98+.01,f);
+    float dotm=step(length(fract(gl_FragCoord.xy/px)-.5),.36);
+    vec3 c=texture2D(grad,vec2(fract(uv.x*.55+uv.y*.35-time*.02),.5)).rgb;
+    gl_FragColor=vec4(c,clamp(on*dotm*(.22+.3*boost+sr*.6),0.,1.));}`});
+bgScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),bgMat));
+
+// ---------- layout ----------
+function fit(){
+  const w=innerWidth,h=innerHeight,asp=w/h;renderer.setSize(w,h,false);camera.aspect=asp;
+  const z=Math.max(4,.9/(HALF*asp));camera.position.set(0,0,z);camera.updateProjectionMatrix();
+  visH=2*z*HALF;visW=visH*asp;if(cards.length)layout();
+}
+
+// ---------- input: hover dither, drag to spin a picture, click empty space for a ribbon shockwave ----------
+const ptr=new THREE.Vector2(),world=new THREE.Vector3(),ray=new THREE.Raycaster();
+let hovered=null,drag=null,dragX=0,lastX=0,vx=0,dragTw=0,dragT=0;
+function toWorld(e){ptr.set(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(ptr,camera);
+  const d=ray.ray.direction,o=ray.ray.origin,k=-o.z/d.z;world.set(o.x+d.x*k,o.y+d.y*k,0)}
+function hitTest(){ray.setFromCamera(ptr,camera);const h=ray.intersectObjects(cards.map(c=>c.mesh))[0];
+  hovered=h?cards.find(c=>c.mesh===h.object):null;if(h&&h.uv)hovered.mat.uniforms.mouse.value.copy(h.uv)}
+addEventListener('pointermove',e=>{toWorld(e);vx=world.x-lastX;lastX=world.x;hitTest();
+  bgMat.uniforms.mouse.value.set(e.clientX/innerWidth,1-e.clientY/innerHeight);
+  if(drag){drag.tw=dragTw+(world.x-dragX)*3.2;drag.twv=0}
+  canvas.style.cursor=drag?'grabbing':hovered?'grab':'default'});
+canvas.addEventListener('pointerdown',e=>{toWorld(e);lastX=world.x;hitTest();
+  if(hovered){drag=hovered;dragX=world.x;dragTw=drag.tw;dragT=performance.now();canvas.style.cursor='grabbing'}
+  else shock(e.clientX,e.clientY)});
+function release(){if(!drag)return;const quick=performance.now()-dragT<220&&Math.abs(world.x-dragX)<.04;
+  drag.twv=quick?15:vx*90;drag=null}                            // tap = flip, fling = spin
+addEventListener('pointerup',release);addEventListener('pointercancel',release);addEventListener('blur',release);
+addEventListener('pointerleave',()=>{hovered=null});
+function shock(x,y){shockT=0;shockW.set(world.x,world.y);bgMat.uniforms.spos.value.set(x/innerWidth,1-y/innerHeight)}
+
+// ---------- upload ----------
+const drop=document.getElementById('drop'),add=document.getElementById('add');
+function load(files){
+  const imgs=[...files].filter(f=>f.type.startsWith('image/'));if(!imgs.length)return;
+  for(const f of imgs){const url=URL.createObjectURL(f);
+    new THREE.TextureLoader().load(url,t=>{t.anisotropy=8;addCard(t,t.image)})}
+  drop.classList.add('gone');add.classList.add('on');shock(innerWidth/2,innerHeight/2);
+}
+document.getElementById('file').onchange=e=>load(e.target.files);
+document.getElementById('file2').onchange=e=>load(e.target.files);
+addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('over')});
+addEventListener('dragleave',()=>drop.classList.remove('over'));
+addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');load(e.dataTransfer.files)});
+
+// ---------- loop ----------
+let last=performance.now(),time=0;const par=new THREE.Vector2();
+function frame(now){
+  const rdt=Math.min(.25,(now-last)/1000),dt=Math.min(.05,rdt);last=now;time+=rdt;
+  if(shockT>=0)shockT+=rdt;bgMat.uniforms.shock.value=shockT<0?-1:shockT*.9;
+  par.x+=(ptr.x-par.x)*Math.min(1,dt*3);par.y+=(ptr.y-par.y)*Math.min(1,dt*3);
+  camera.position.x=par.x*.14;camera.position.y=par.y*.09;camera.lookAt(0,camera.position.y*.3,0);
+  wc.x+=(world.x-wc.x)*Math.min(1,dt*6);wc.y+=(world.y-wc.y)*Math.min(1,dt*6);
+
+  scroll+=dt*SPEED*(hovered&&!drag?.35:1);                        // slow down while hovering a picture
+  for(const c of cards){
+    const x=((c.x+scroll)%LOOP+LOOP)%LOOP-LOOP/2;
+    if(c!==drag){c.twv+=(-9*Math.sin(c.tw)-1.1*c.twv)*dt;c.tw+=c.twv*dt}   // spring back to face front (or a full turn)
+    c.hov+=((c===hovered?1:0)-c.hov)*Math.min(1,dt*6);
+    c.mesh.position.set(x,visH*(-.03+c.dy)+.06*Math.sin(time*.8+c.bob)+.12*Math.sin(x*.9),-.1+c.hov*.25);
+    c.mesh.rotation.set(-par.y*.05,c.tw+par.x*.09,c.tilt*(1-c.hov*.6)+.04*Math.sin(time*.6+c.bob));
+    const u=c.mat.uniforms;u.time.value=time;u.hover.value=c.hov;u.op.value=Math.min(1,u.op.value+rdt*1.5);
+  }
+  for(const r of ribbons){r.mat.uniforms.time.value=time;r.mat.uniforms.off.value-=dt*.03*(r.i?1:-1);buildRibbon(r,.42,time)}
+  bgMat.uniforms.time.value=time;bgMat.uniforms.boost.value=hovered?.5:0;
+  bgMat.uniforms.res.value.set(renderer.domElement.width,renderer.domElement.height);bgMat.uniforms.px.value=3*renderer.getPixelRatio();
+  renderer.autoClear=true;renderer.render(bgScene,bgCam);renderer.autoClear=false;renderer.clearDepth();
+  renderer.render(scene,camera);requestAnimationFrame(frame);
+}
+
+Promise.race([document.fonts.load('900 64px Unbounded'),new Promise(r=>setTimeout(r,2500))]).catch(()=>{}).then(()=>{
+  grad=gradTex();bgMat.uniforms.grad.value=grad;
+  ribbons.push(makeRibbon(0,ribbonTex('pink')),makeRibbon(1,ribbonTex('lime')));
+  addEventListener('resize',fit);fit();requestAnimationFrame(frame);
+});
+</script>
+</body>
+</html>
