@@ -58,15 +58,26 @@ input{display:none}
 #sub{font-size:10.5px;line-height:1.6;opacity:.6}
 #sub u{text-decoration:none;color:#ff7ac0}
 
-/* bottom bar: download video CTA + add images */
-.bar{position:fixed;left:50%;bottom:22px;z-index:2;display:flex;gap:10px;transform:translate(-50%,30px);opacity:0;pointer-events:none;transition:opacity .6s .4s,transform .6s .4s}
+/* bottom bar: translucent pill (secondary) + chunky 3D gradient CTA (primary), styled after the reference */
+.bar{position:fixed;left:50%;bottom:24px;z-index:2;display:flex;flex-direction:column;align-items:center;gap:16px;transform:translate(-50%,30px);opacity:0;pointer-events:none;transition:opacity .6s .4s,transform .6s .4s}
 .bar.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
-.bar label,.bar button{position:relative;padding:12px 20px;border-radius:99px;cursor:pointer;font:600 12px Unbounded,system-ui,sans-serif;color:#fff;white-space:nowrap;
-  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-.bar button{border:0;background:rgba(10,10,14,.75)}
-.bar button::before{content:"";position:absolute;inset:-1.5px;border-radius:inherit;background:var(--rb);background-size:200% 100%;animation:flow 3s linear infinite;z-index:-1}
-.bar button:disabled{cursor:progress}
-.bar button i{position:absolute;left:0;top:0;bottom:0;border-radius:inherit;background:rgba(255,255,255,.14);width:0}
+.pill{display:flex;align-items:center;gap:12px;padding:12px 26px;border-radius:99px;cursor:pointer;color:#fff;white-space:nowrap;
+  font:900 clamp(10px,1.35vw,15px) Unbounded,system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;
+  background:rgba(34,44,36,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 8px 30px rgba(0,0,0,.35);transition:background .2s,transform .2s}
+.pill:hover{background:rgba(52,66,56,.7);transform:translateY(-2px)}
+.pill b{font-weight:400;font-size:1.5em;line-height:.7;opacity:.7}
+.cta{position:relative;border:0;background:none;padding:0;margin-bottom:14px;cursor:pointer;color:#fff;transition:transform .12s;filter:drop-shadow(0 18px 38px rgba(255,45,135,.4))}
+.cta::before{content:"";position:absolute;left:-8px;right:-8px;top:9px;bottom:-13px;background:linear-gradient(90deg,#8d2a97,#a6272f);
+  clip-path:polygon(0 0,100% 0,100% 58%,calc(100% - 15px) 100%,15px 100%,0 58%);border-radius:16px 16px 0 0;transition:top .12s,bottom .12s}
+.cta .face{position:relative;display:block;overflow:hidden;padding:clamp(14px,2vw,20px) clamp(28px,4.4vw,48px);border-radius:16px;border:2.5px solid #0a0a0c;
+  background:linear-gradient(100deg,#ec4bc8,#ee3b3b);font:900 clamp(15px,2.1vw,24px) Unbounded,system-ui,sans-serif;letter-spacing:.015em;text-transform:uppercase;white-space:nowrap;
+  text-shadow:0 2px 0 rgba(0,0,0,.28)}
+.cta .face i{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(0,0,0,.28)}
+.cta .face span{position:relative}
+.cta:hover:not(:disabled){transform:translateY(-3px)}
+.cta:active:not(:disabled){transform:translateY(6px)}
+.cta:active:not(:disabled)::before{top:3px;bottom:-7px}
+.cta:disabled{cursor:progress}
 </style>
 </head>
 <body>
@@ -79,15 +90,15 @@ input{display:none}
   <input id="file" type="file" accept="image/*" multiple>
 </label>
 <div class="bar" id="bar">
-  <label>+ Add images<input id="file2" type="file" accept="image/*" multiple></label>
-  <button id="rec"><i></i><span>⬇ Download video</span></button>
+  <label class="pill">Add images <b>+</b><input id="file2" type="file" accept="image/*" multiple></label>
+  <button class="cta" id="rec"><span class="face"><i></i><span id="rtxt">Download video</span></span></button>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const TEXT='MYNTRA MYX 2026';
 const MYX=['#ff2d87','#ff4d3d','#ff7a2b','#8b3dff','#2f6bff','#19d3c5','#3fe86b','#d4ff3a'];
-const SEG=240,SPEED=.75,SLOW=.45,RW=.42;  // SPEED world units/s right to left; SLOW = speed factor while interacting; RW ribbon width
+const SEG=240,SPEED=.5,SLOW=.45,RW=.42;  // SPEED world units/s right to left; SLOW = speed factor while interacting; RW ribbon width
 
 // ---------- three ----------
 const canvas=document.getElementById('gl');
@@ -96,7 +107,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0x03
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(35,1,.05,50);
 const HALF=Math.tan(THREE.MathUtils.degToRad(17.5));
-let visH=2.5,visW=4;
+let visH=2.5,visW=4,camZ=4;
 
 // ---------- textures (from reference) ----------
 function loopGradient(ctx,w){const g=ctx.createLinearGradient(0,0,w,0);[...MYX,MYX[0]].forEach((c,i,a)=>g.addColorStop(i/(a.length-1),c));return g}
@@ -249,11 +260,25 @@ const fadeMat=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWr
   fragmentShader:`uniform vec2 res;void main(){vec2 u=gl_FragCoord.xy/res;
     float a=max(1.-smoothstep(0.,.13,min(u.x,1.-u.x)),1.-smoothstep(0.,.11,min(u.y,1.-u.y)));gl_FragColor=vec4(.012,.012,.016,a*.85);}`});
 const fadeScene=new THREE.Scene();fadeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),fadeMat));
+// download moment: the whole frame is rendered to a texture, then zoom-blurred with chromatic split, rainbow vignette and a flash
+const rt=new THREE.WebGLRenderTarget(2,2,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
+const postMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{tex:{value:rt.texture},fx:{value:0},flash:{value:0},time:{value:0}},
+  vertexShader:`varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`,
+  fragmentShader:`uniform sampler2D tex;uniform float fx,flash,time;varying vec2 vUv;
+  void main(){vec2 d=vUv-.5;float s=fx*.2;vec3 acc=vec3(0.);
+    for(int i=0;i<18;i++){float k=float(i)/17.,sc=1.-s*k,ca=fx*.025*k;
+      acc.r+=texture2D(tex,.5+d*(sc-ca)).r;acc.g+=texture2D(tex,.5+d*sc).g;acc.b+=texture2D(tex,.5+d*(sc+ca)).b;}
+    vec3 c=acc/18.;float l=length(d),v=smoothstep(.15,.85,l);
+    c*=1.-v*fx*.5;
+    c+=(.5+.5*cos(6.2832*(l*1.3-time*.7+vec3(0.,.33,.67))))*v*fx*.45;
+    c+=flash*vec3(1.,.86,.95)*(1.-l*.9);
+    gl_FragColor=vec4(c,1.);}`});
+const postScene=new THREE.Scene();postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),postMat));
 
 // ---------- layout ----------
 function fit(){
   const w=innerWidth,h=innerHeight,asp=w/h;renderer.setSize(w,h,false);camera.aspect=asp;
-  const z=Math.max(4,.9/(HALF*asp));camera.position.set(0,0,z);camera.updateProjectionMatrix();
+  const z=Math.max(4,.9/(HALF*asp));camera.position.set(0,0,z);camZ=z;camera.updateProjectionMatrix();rt.setSize(renderer.domElement.width,renderer.domElement.height);
   visH=2*z*HALF;visW=visH*asp;if(cards.length)layout();
 }
 
@@ -305,34 +330,40 @@ addEventListener('dragleave',e=>{if(e.relatedTarget||busy)return;drop.classList.
 addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');load(e.dataTransfer.files)});
 
 // ---------- download video: records exactly one full right-to-left loop of the pictures ----------
-const recBtn=document.getElementById('rec'),recBar=recBtn.querySelector('i'),recTxt=recBtn.querySelector('span');
+const recBtn=document.getElementById('rec'),recBar=recBtn.querySelector('i'),recTxt=document.getElementById('rtxt');
 recBtn.onclick=()=>{
   if(rec||!cards.length)return;
   const type=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
   if(!type){alert('This browser cannot record video.');return}
   const mr=new MediaRecorder(canvas.captureStream(60),{mimeType:type,videoBitsPerSecond:16e6}),chunks=[];
   mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
-  mr.onstop=async()=>{const blob=new Blob(chunks,{type}),filename='myx-gallery.'+(type.includes('mp4')?'mp4':'webm');
-    const dl=window.claude&&claude.use?await claude.use('downloads').catch(()=>null):null;   // inside the Claude artifact viewer
-    if(dl){try{await dl.save({filename,data:blob})}catch(e){if(e&&e.code!=='declined')alert('Could not save the video here: '+(e.message||e.code))}}
-    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click()}
-    recBtn.disabled=false;recTxt.textContent='⬇ Download video';recBar.style.width='0'};
+  mr.onstop=()=>{const blob=new Blob(chunks,{type}),filename='myx-gallery.'+(type.includes('mp4')?'mp4':'webm');
+    fxSave=async()=>{const dl=window.claude&&claude.use?await claude.use('downloads').catch(()=>null):null;   // inside the Claude artifact viewer
+      if(dl){try{await dl.save({filename,data:blob})}catch(e){if(e&&e.code!=='declined')alert('Could not save the video here: '+(e.message||e.code))}}
+      else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click()}};
+    fxT=0;fxFired=false;recBar.style.width='100%';recTxt.textContent='Get ready…'};   // recorder is stopped: the effect is never in the video
   hovered=drag=null;for(const c of cards){c.tw=c.twv=0}
   rec={mr,s0:scroll};recBtn.disabled=true;mr.start();
 };
 
 // ---------- loop ----------
-let last=performance.now(),time=0,spd=1;const par=new THREE.Vector2();
+let last=performance.now(),time=0,spd=1,fxT=-1,fxFired=false,fxSave=null;const FXB=1.5,FXD=.9;/* FXB build-up s, FXD release s */const par=new THREE.Vector2();
 const cl=v=>Math.max(0,Math.min(1,v)),eo=v=>1-Math.pow(1-v,3);
 function frame(now){
   const rdt=Math.min(.25,(now-last)/1000),dt=Math.min(.05,rdt);last=now;time+=rdt;
+  let fx=0,flash=0;
+  if(fxT>=0){fxT+=rdt;
+    if(fxT<FXB)fx=Math.pow(fxT/FXB,2.2);                          // anticipation: blur, zoom and speed build up
+    else{if(!fxFired){fxFired=true;shock(innerWidth/2,innerHeight/2);fxSave&&fxSave()}   // peak: the download starts, then it all releases
+      const d=(fxT-FXB)/FXD;fx=Math.pow(Math.max(0,1-d),2);flash=Math.exp(-d*5);
+      if(d>=1){fxT=-1;fx=flash=0;recBtn.disabled=false;recTxt.textContent='Download video';recBar.style.width='0'}}}
   if(shockT>=0)shockT+=rdt;bgMat.uniforms.shock.value=shockT<0?-1:shockT*.9;
   const tp=rec?new THREE.Vector2():ptr;                             // recording: steady camera, no hover
   par.x+=(tp.x-par.x)*Math.min(1,dt*3);par.y+=(tp.y-par.y)*Math.min(1,dt*3);
-  camera.position.x=par.x*.14;camera.position.y=par.y*.09;camera.lookAt(0,camera.position.y*.3,0);
+  camera.position.x=par.x*.14;camera.position.y=par.y*.09;camera.position.z=camZ*(1-.08*fx);camera.lookAt(0,camera.position.y*.3,0);
   wc.x+=(world.x-wc.x)*Math.min(1,dt*6);wc.y+=(world.y-wc.y)*Math.min(1,dt*6);
 
-  spd+=((!rec&&(hovered||drag)?SLOW:1)-spd)*Math.min(1,dt*4);      // ease down while interacting
+  spd+=((!rec&&(hovered||drag)?SLOW:1)+fx*1.6-spd)*Math.min(1,dt*4);      // ease down while interacting
   const step=dt*SPEED*spd;scroll+=step;
   if(rec){const p=(scroll-rec.s0)/LOOP;recBar.style.width=Math.min(100,p*100)+'%';recTxt.textContent=`Recording ${Math.min(99,p*100|0)}%`;
     if(p>=1){rec.mr.stop();rec=null}}
@@ -350,8 +381,12 @@ function frame(now){
   bgMat.uniforms.time.value=time;bgMat.uniforms.boost.value=hovered?.5:0;
   const W=renderer.domElement.width,H=renderer.domElement.height;
   bgMat.uniforms.res.value.set(W,H);fadeMat.uniforms.res.value.set(W,H);bgMat.uniforms.px.value=3*renderer.getPixelRatio();
+  const post=fx>.002||flash>.002;
+  if(post){if(rt.width!==W||rt.height!==H)rt.setSize(W,H);renderer.setRenderTarget(rt)}
   renderer.autoClear=true;renderer.render(bgScene,bgCam);renderer.autoClear=false;renderer.clearDepth();
-  renderer.render(scene,camera);renderer.render(fadeScene,bgCam);requestAnimationFrame(frame);
+  renderer.render(scene,camera);renderer.render(fadeScene,bgCam);
+  if(post){renderer.setRenderTarget(null);const u=postMat.uniforms;u.fx.value=fx;u.flash.value=flash;u.time.value=time;renderer.autoClear=true;renderer.render(postScene,bgCam)}
+  requestAnimationFrame(frame);
 }
 
 Promise.race([document.fonts.load('900 64px Unbounded'),new Promise(r=>setTimeout(r,2500))]).catch(()=>{}).then(()=>{
