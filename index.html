@@ -59,6 +59,12 @@ input{display:none}
 .busy .btn b,.done .btn b{display:none}
 .busy .btn,.done .btn{background:rgba(255,255,255,.1);color:#fff;box-shadow:none;transform:none!important}
 
+/* top: LinkedIn link */
+.li{position:fixed;top:clamp(14px,2.4vw,24px);left:50%;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:10px;padding:9px 18px 9px 10px;border-radius:99px;
+  color:#fff;text-decoration:none;white-space:nowrap;font:700 clamp(10px,1.3vw,13px) Unbounded,system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;
+  background:rgba(34,44,36,.55);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 8px 30px rgba(0,0,0,.35);transition:background .2s,transform .2s}
+.li:hover{background:rgba(52,66,56,.75);transform:translateX(-50%) translateY(2px)}
+.li svg{width:26px;height:26px;border-radius:50%;background:#0a66c2;padding:5px;box-sizing:border-box;fill:#fff}
 /* bottom bar: translucent pill (secondary) + chunky 3D gradient CTA (primary), styled after the reference */
 .bar{position:fixed;left:50%;bottom:24px;z-index:2;display:flex;flex-direction:column;align-items:center;gap:16px;transform:translate(-50%,30px);opacity:0;pointer-events:none;transition:opacity .6s .4s,transform .6s .4s}
 .bar.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
@@ -92,6 +98,10 @@ input{display:none}
   <span class="btn"><b>+</b><span id="btn">Add images</span></span>
   <input id="file" type="file" accept="image/*" multiple>
 </label>
+<a class="li" href="https://www.linkedin.com/in/shivam-kumar-ui-ux-design/" target="_blank" rel="noopener noreferrer" aria-label="Connect with Shivam Kumar on LinkedIn">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.03-3.04-1.85-3.04-1.86 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.12 2.06 2.06 0 0 1 0 4.12zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>
+  Let's connect
+</a>
 <div class="bar" id="bar">
   <label class="pill">Add images <b>+</b><input id="file2" type="file" accept="image/*" multiple></label>
   <button class="cta" id="rec"><span class="face"><i></i><span id="rtxt">Download video</span></span></button>
