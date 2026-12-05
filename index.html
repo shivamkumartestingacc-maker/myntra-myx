@@ -17,49 +17,47 @@ input{display:none}
 .edge.x{-webkit-mask:linear-gradient(90deg,#000,transparent 13%,transparent 87%,#000);mask:linear-gradient(90deg,#000,transparent 13%,transparent 87%,#000)}
 .edge.y{-webkit-mask:linear-gradient(180deg,#000,transparent 11%,transparent 89%,#000);mask:linear-gradient(180deg,#000,transparent 11%,transparent 89%,#000)}
 
-/* upload card: dark rounded slab with badge | big count | divider | title + mono caption (after the schedule-card reference) */
-:root{--grot:"Space Grotesk",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
-#drop{position:fixed;left:50%;top:50%;z-index:3;width:min(900px,92vw);box-sizing:border-box;transform:translate(-50%,-50%);overflow:hidden;cursor:pointer;
-  display:grid;grid-template-columns:auto 1px 1fr auto;align-items:center;gap:clamp(18px,3vw,42px);padding:clamp(22px,3.4vw,46px) clamp(24px,3.6vw,54px);
-  border-radius:clamp(30px,4.4vw,52px);background:linear-gradient(180deg,#1e1e23,#121216 62%);border:2px solid rgba(255,255,255,.17);
-  box-shadow:0 44px 100px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.3),inset 0 -24px 44px rgba(0,0,0,.28);
-  transition:transform .5s cubic-bezier(.2,.9,.3,1.15),border-color .3s,box-shadow .3s,opacity .7s,filter .7s}
+/* upload card: calm dashed drop zone, monochrome folder + one button (dark take on the reference) */
+:root{--grot:"Space Grotesk",system-ui,sans-serif}
+#drop{position:fixed;left:50%;top:50%;z-index:3;width:min(560px,90vw);box-sizing:border-box;transform:translate(-50%,-50%);overflow:hidden;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;text-align:center;padding:clamp(34px,6vw,56px) 24px clamp(30px,5vw,46px);
+  border-radius:clamp(30px,5vw,46px);background:rgba(16,16,20,.6);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);
+  border:2.5px dashed rgba(255,255,255,.22);box-shadow:0 40px 90px rgba(0,0,0,.55);
+  transition:transform .5s cubic-bezier(.2,.9,.3,1.15),border-color .3s,background .3s,opacity .7s,filter .7s}
 #drop:hover{border-color:rgba(255,255,255,.5);transform:translate(-50%,-50%) scale(1.012)}
-#drop.over{border-color:#fff;transform:translate(-50%,-50%) scale(1.03);box-shadow:0 44px 100px rgba(0,0,0,.65),0 0 0 6px rgba(255,255,255,.08),inset 0 1px 0 rgba(255,255,255,.5)}
+#drop.over{border-color:#fff;background:rgba(30,30,36,.7);transform:translate(-50%,-50%) scale(1.03)}
+#drop.busy,#drop.done{border-style:solid;border-color:rgba(255,255,255,.3);cursor:default}
 #drop.gone{opacity:0;filter:blur(18px);transform:translate(-50%,-50%) scale(1.1);pointer-events:none}
-#drop.busy,#drop.done{cursor:default}
 #drop>:not(.fill){position:relative;z-index:1}
-.fill{position:absolute;left:0;right:0;bottom:0;height:calc(var(--p,0)*100%);transition:height .55s cubic-bezier(.3,.8,.3,1);pointer-events:none;background:rgba(255,255,255,.1);opacity:calc(var(--p,0)*30)}
+.fill{position:absolute;left:0;right:0;bottom:0;height:calc(var(--p,0)*100%);opacity:calc(var(--p,0)*30);transition:height .55s cubic-bezier(.3,.8,.3,1);pointer-events:none;background:rgba(255,255,255,.07)}
 .fill::before{content:"";position:absolute;left:0;right:0;top:-12px;height:13px;animation:wave 3.2s linear infinite;
-  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='13' viewBox='0 0 90 13'%3E%3Cpath d='M0 13V7Q22 0 45 7T90 7V13Z' fill='%23fff' fill-opacity='.1'/%3E%3C/svg%3E") repeat-x;background-size:90px 13px}
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='13' viewBox='0 0 90 13'%3E%3Cpath d='M0 13V7Q22 0 45 7T90 7V13Z' fill='%23fff' fill-opacity='.07'/%3E%3C/svg%3E") repeat-x;background-size:90px 13px}
 @keyframes wave{to{background-position-x:-90px}}
 .done .fill{height:100%}
-.lcol{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
-#badge{padding:6px 17px;border-radius:99px;border:1.5px solid #fff;font:700 clamp(11px,1.3vw,14px)/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;transition:background .3s,color .3s,border-color .3s}
-.busy #badge{background:#1a2bff;border-color:#1a2bff}
-.done #badge{background:#d4ff3a;border-color:#d4ff3a;color:#08080a}
-.num{display:flex;align-items:baseline;gap:8px}
-#cnt{font:500 clamp(56px,8.4vw,100px)/.9 var(--grot);letter-spacing:-.04em}
-.num small{font:700 clamp(10px,1.2vw,13px) var(--mono);letter-spacing:.06em;color:#a6a6ae}
-#tot{font:500 clamp(10px,1.25vw,14px) var(--mono);letter-spacing:.07em;color:#8b8b94;text-transform:uppercase}
-.vr{align-self:stretch;background:rgba(255,255,255,.14)}
-#ttl{display:block;white-space:nowrap;font:700 clamp(24px,3.7vw,42px)/1.05 var(--grot);letter-spacing:-.025em}
-#sub{display:block;margin-top:clamp(10px,1.6vw,18px);font:500 clamp(11px,1.55vw,17.5px)/1.55 var(--mono);letter-spacing:.045em;text-transform:uppercase;color:#9a9aa3}
-#sub b{color:#fff;font-weight:700}
-.art{position:relative;width:110px;height:104px}
-.art i{position:absolute;left:50%;top:48%;width:54px;height:68px;margin:-34px 0 0 -27px;border-radius:9px;border:2px solid rgba(255,255,255,.92);box-sizing:border-box;background:center/cover;
-  box-shadow:0 10px 24px rgba(0,0,0,.5);transition:transform .5s cubic-bezier(.2,.9,.3,1.35)}
-.art i:nth-child(1){background-image:linear-gradient(135deg,#ff2d87,#ff7a2b);transform:translateX(-12px) rotate(-9deg)}
-.art i:nth-child(2){background-image:linear-gradient(135deg,#2f6bff,#19d3c5);transform:translateX(12px) rotate(8deg)}
-.art i:nth-child(3){background-image:linear-gradient(135deg,#d4ff3a,#8b3dff)}
-#drop:hover .art i:nth-child(1),.over .art i:nth-child(1){transform:translate(-26px,3px) rotate(-18deg)}
-#drop:hover .art i:nth-child(2),.over .art i:nth-child(2){transform:translate(26px,3px) rotate(16deg)}
-#drop:hover .art i:nth-child(3),.over .art i:nth-child(3){transform:translateY(-8px) scale(1.06)}
-.busy .art i{animation:bob 1.1s ease-in-out infinite alternate}
-.busy .art i:nth-child(1){animation-delay:-.2s}.busy .art i:nth-child(2){animation-delay:-.5s}
-@keyframes bob{0%{transform:translateY(-8px) rotate(-4deg)}100%{transform:translateY(8px) rotate(4deg)}}
-@media (max-width:680px){#drop{grid-template-columns:auto 1px 1fr}.art{display:none}}
-@media (max-width:460px){#drop{grid-template-columns:1fr;gap:16px}.vr{display:none}}
+.folder{position:relative;width:150px;height:122px;margin-bottom:10px}
+.folder .fb{position:absolute;left:12px;right:12px;top:6px;bottom:0;border-radius:12px;background:linear-gradient(#35353b,#27272c);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.folder i{position:absolute;left:50%;top:8px;width:58px;height:76px;margin-left:-29px;border-radius:8px;box-sizing:border-box;border:2px solid rgba(255,255,255,.78);
+  background:center/cover linear-gradient(135deg,#dcdce1,#a4a4ac);filter:grayscale(1);box-shadow:0 8px 18px rgba(0,0,0,.4);transition:transform .55s cubic-bezier(.2,.9,.3,1.3)}
+.folder i:nth-of-type(1){transform:translateX(-15px) rotate(-8deg)}
+.folder i:nth-of-type(2){transform:translateX(15px) rotate(7deg)}
+.folder i:nth-of-type(3){transform:translateY(2px)}
+#drop:hover .folder i:nth-of-type(1),.over .folder i:nth-of-type(1){transform:translate(-30px,-16px) rotate(-14deg)}
+#drop:hover .folder i:nth-of-type(2),.over .folder i:nth-of-type(2){transform:translate(30px,-14px) rotate(13deg)}
+#drop:hover .folder i:nth-of-type(3),.over .folder i:nth-of-type(3){transform:translateY(-22px)}
+.busy .folder i{animation:bob 1s ease-in-out infinite alternate}
+.busy .folder i:nth-of-type(1){animation-delay:-.2s}.busy .folder i:nth-of-type(2){animation-delay:-.5s}
+@keyframes bob{0%{transform:translateY(-14px) rotate(-4deg)}100%{transform:translateY(8px) rotate(4deg)}}
+.done .folder i{transform:translateY(34px) scale(.9)!important}
+.folder .ff{position:absolute;left:0;right:0;bottom:0;height:76px;border-radius:12px 12px 16px 16px;z-index:2;border:1.5px solid rgba(255,255,255,.14);
+  background:linear-gradient(180deg,#44444b,#2b2b31);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 14px 26px rgba(0,0,0,.5)}
+#ttl{font:500 clamp(20px,3vw,26px)/1.2 var(--grot);color:#b9b9c1;letter-spacing:-.01em}
+#sub{margin-top:6px;font:400 clamp(12px,1.7vw,15px)/1.5 var(--grot);color:#76767f}
+.btn{margin-top:20px;display:inline-flex;align-items:center;gap:10px;padding:13px 28px;border-radius:14px;font:700 clamp(14px,2vw,17px)/1 var(--grot);color:#0a0a0c;
+  background:linear-gradient(180deg,#fff,#d6d6dc);box-shadow:0 12px 28px rgba(255,255,255,.1),inset 0 -2px 0 rgba(0,0,0,.14);transition:transform .2s,background .3s,color .3s,box-shadow .3s}
+.btn b{font-weight:400;font-size:1.5em;line-height:.6}
+#drop:hover .btn{transform:translateY(-2px)}
+.busy .btn b,.done .btn b{display:none}
+.busy .btn,.done .btn{background:rgba(255,255,255,.1);color:#fff;box-shadow:none;transform:none!important}
 
 /* bottom bar: translucent pill (secondary) + chunky 3D gradient CTA (primary), styled after the reference */
 .bar{position:fixed;left:50%;bottom:24px;z-index:2;display:flex;flex-direction:column;align-items:center;gap:16px;transform:translate(-50%,30px);opacity:0;pointer-events:none;transition:opacity .6s .4s,transform .6s .4s}
@@ -88,10 +86,10 @@ input{display:none}
 <div class="edge x"></div><div class="edge y"></div>
 <label id="drop">
   <div class="fill"></div>
-  <div class="lcol"><span id="badge">Upload</span><div class="num"><span id="cnt">0</span><small>IMGS</small></div><span id="tot">JPG · PNG · WEBP</span></div>
-  <div class="vr"></div>
-  <div class="rcol"><span id="ttl">Upload images</span><span id="sub"><b>DRAG &amp; DROP YOUR PHOTOS</b><br>OR CLICK TO SELECT</span></div>
-  <div class="art"><i></i><i></i><i></i></div>
+  <div class="folder"><div class="fb"></div><i></i><i></i><i></i><div class="ff"></div></div>
+  <span id="ttl">Upload images</span>
+  <span id="sub">Drag &amp; drop, or click · JPG, PNG, WEBP</span>
+  <span class="btn"><b>+</b><span id="btn">Add images</span></span>
   <input id="file" type="file" accept="image/*" multiple>
 </label>
 <div class="bar" id="bar">
@@ -308,26 +306,26 @@ addEventListener('pointerleave',()=>{hovered=null});
 function shock(x,y){shockT=0;shockW.set(world.x,world.y);bgMat.uniforms.spos.value.set(x/innerWidth,1-y/innerHeight)}
 
 // ---------- upload flow ----------
-const drop=document.getElementById('drop'),bar=document.getElementById('bar'),ttl=document.getElementById('ttl'),sub=document.getElementById('sub'),cnt=document.getElementById('cnt'),tot=document.getElementById('tot'),badge=document.getElementById('badge');
-const tiles=drop.querySelectorAll('.art i'),SUB0=sub.innerHTML,TOT0=tot.textContent;let busy=false;
+const drop=document.getElementById('drop'),bar=document.getElementById('bar'),ttl=document.getElementById('ttl'),sub=document.getElementById('sub'),btn=document.getElementById('btn');
+const tiles=drop.querySelectorAll('.folder i'),SUB0=sub.textContent;let busy=false;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function load(files){
   const imgs=[...files].filter(f=>f.type.startsWith('image/'));if(!imgs.length||busy)return;busy=true;
   const urls=imgs.map(f=>URL.createObjectURL(f));
-  tiles.forEach((t,i)=>{if(urls[i])t.style.backgroundImage=`url("${urls[i]}")`});   // the stack shows your own photos
-  drop.className='busy';badge.textContent='Uploading';ttl.textContent='Weaving them in';sub.innerHTML='<b>HANG ON</b><br>BLENDING PHOTOS INTO THE RIBBONS';
-  let n=0;cnt.textContent='0';tot.textContent=`OF ${urls.length}`;drop.style.setProperty('--p',0);
-  const texs=(await Promise.all(urls.map(u=>new Promise(res=>new THREE.TextureLoader().load(u,t=>{t.anisotropy=8;n++;cnt.textContent=n;drop.style.setProperty('--p',n/urls.length);res(t)},undefined,()=>res(null))))))
+  tiles.forEach((t,i)=>{if(urls[i])t.style.backgroundImage=`url("${urls[i]}")`});   // the stack shows your own photos, in greyscale
+  drop.className='busy';ttl.textContent='Uploading…';sub.textContent='Weaving them into the ribbons';
+  let n=0;btn.textContent=`0 / ${urls.length}`;drop.style.setProperty('--p',0);
+  const texs=(await Promise.all(urls.map(u=>new Promise(res=>new THREE.TextureLoader().load(u,t=>{t.anisotropy=8;n++;btn.textContent=`${n} / ${urls.length}`;drop.style.setProperty('--p',n/urls.length);res(t)},undefined,()=>res(null))))))
     .filter(Boolean);
   await wait(500);
-  drop.className='done';badge.textContent='Done';ttl.textContent='Import successful';sub.innerHTML=`<b>${texs.length} IMAGE${texs.length===1?'':'S'} READY</b><br>ENJOY THE FLOW`;
+  drop.className='done';ttl.textContent='Import successful';sub.textContent=`${texs.length} image${texs.length===1?'':'s'} ready`;btn.textContent='Done';
   await wait(900);
   drop.className='gone';
   const t0=time+.2;texs.forEach((t,i)=>addCard(t,t0+i*.14));layout();
   bar.classList.add('on');shock(innerWidth/2,innerHeight/2);
   busy=false;
 }
-function reset(){if(busy)return;drop.className='';badge.textContent='Upload';ttl.textContent='Upload images';sub.innerHTML=SUB0;cnt.textContent='0';tot.textContent=TOT0;drop.style.setProperty('--p',0);tiles.forEach(t=>t.style.backgroundImage='')}
+function reset(){if(busy)return;drop.className='';ttl.textContent='Upload images';sub.textContent=SUB0;btn.textContent='Add images';drop.style.setProperty('--p',0);tiles.forEach(t=>t.style.backgroundImage='')}
 document.getElementById('file').onchange=e=>{load(e.target.files);e.target.value=''};
 document.getElementById('file2').onchange=e=>{reset();load(e.target.files);e.target.value=''};
 addEventListener('dragover',e=>{e.preventDefault();if(!busy){if(drop.className==='gone')reset();drop.classList.add('over')}});
