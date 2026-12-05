@@ -333,43 +333,44 @@ addEventListener('dragleave',e=>{if(e.relatedTarget||busy)return;drop.classList.
 addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');load(e.dataTransfer.files)});
 
 // ---------- download video: records exactly one full right-to-left loop of the pictures ----------
+const recCv=document.createElement('canvas'),recCtx=recCv.getContext('2d');   // clean copy of each frame: this is what gets recorded
 const recBtn=document.getElementById('rec'),recBar=recBtn.querySelector('i'),recTxt=document.getElementById('rtxt');
 recBtn.onclick=()=>{
   if(rec||!cards.length)return;
   const type=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
   if(!type){alert('This browser cannot record video.');return}
-  const mr=new MediaRecorder(canvas.captureStream(60),{mimeType:type,videoBitsPerSecond:16e6}),chunks=[];
+  recCv.width=canvas.width;recCv.height=canvas.height;
+  const mr=new MediaRecorder(recCv.captureStream(60),{mimeType:type,videoBitsPerSecond:16e6}),chunks=[];
   mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
   mr.onstop=()=>{const blob=new Blob(chunks,{type}),filename='myx-gallery.'+(type.includes('mp4')?'mp4':'webm');
-    fxSave=async()=>{const dl=window.claude&&claude.use?await claude.use('downloads').catch(()=>null):null;   // inside the Claude artifact viewer
+    const save=async()=>{const dl=window.claude&&claude.use?await claude.use('downloads').catch(()=>null):null;   // inside the Claude artifact viewer
       if(dl){try{await dl.save({filename,data:blob})}catch(e){if(e&&e.code!=='declined')alert('Could not save the video here: '+(e.message||e.code))}}
       else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click()}};
-    fxT=0;fxFired=false;recBar.style.width='100%';recTxt.textContent='Get ready…'};   // recorder is stopped: the effect is never in the video
+    fxHold=false;fxT=0;shock(innerWidth/2,innerHeight/2);save()};   // dialog opens -> release shot
   hovered=drag=null;for(const c of cards){c.tw=c.twv=0}
   rec={mr,s0:scroll};recBtn.disabled=true;mr.start();
 };
 
 // ---------- loop ----------
-let last=performance.now(),time=0,spd=1,fxT=-1,fxFired=false,fxSave=null;const FXB=1.5,FXD=.9;/* FXB build-up s, FXD release s */const par=new THREE.Vector2();
+let last=performance.now(),time=0,spd=1,fxT=-1,fxHold=false;const FXD=1;/* release seconds */const par=new THREE.Vector2();
 const cl=v=>Math.max(0,Math.min(1,v)),eo=v=>1-Math.pow(1-v,3);
 function frame(now){
   const rdt=Math.min(.25,(now-last)/1000),dt=Math.min(.05,rdt);last=now;time+=rdt;
-  let fx=0,flash=0;
-  if(fxT>=0){fxT+=rdt;
-    if(fxT<FXB)fx=Math.pow(fxT/FXB,2.2);                          // anticipation: blur, zoom and speed build up
-    else{if(!fxFired){fxFired=true;shock(innerWidth/2,innerHeight/2);fxSave&&fxSave()}   // peak: the download starts, then it all releases
-      const d=(fxT-FXB)/FXD;fx=Math.pow(Math.max(0,1-d),2);flash=Math.exp(-d*5);
-      if(d>=1){fxT=-1;fx=flash=0;recBtn.disabled=false;recTxt.textContent='Download video';recBar.style.width='0'}}}
   if(shockT>=0)shockT+=rdt;bgMat.uniforms.shock.value=shockT<0?-1:shockT*.9;
   const tp=rec?new THREE.Vector2():ptr;                             // recording: steady camera, no hover
   par.x+=(tp.x-par.x)*Math.min(1,dt*3);par.y+=(tp.y-par.y)*Math.min(1,dt*3);
-  camera.position.x=par.x*.14;camera.position.y=par.y*.09;camera.position.z=camZ*(1-.08*fx);camera.lookAt(0,camera.position.y*.3,0);
+  camera.position.x=par.x*.14;camera.position.y=par.y*.09;camera.lookAt(0,camera.position.y*.3,0);
   wc.x+=(world.x-wc.x)*Math.min(1,dt*6);wc.y+=(world.y-wc.y)*Math.min(1,dt*6);
 
-  spd+=((!rec&&(hovered||drag)?SLOW:1)+fx*1.6-spd)*Math.min(1,dt*4);      // ease down while interacting
+  spd+=((!rec&&(hovered||drag)?SLOW:1)-spd)*Math.min(1,dt*4);      // ease down while interacting
+  let fx=0,flash=0;
   const step=dt*SPEED*spd;scroll+=step;
   if(rec){const p=(scroll-rec.s0)/LOOP;recBar.style.width=Math.min(100,p*100)+'%';recTxt.textContent=`Recording ${Math.min(99,p*100|0)}%`;
-    if(p>=1){rec.mr.stop();rec=null}}
+    fx=.12+.7*Math.min(1,p);                                         // blur builds while the recording runs
+    if(p>=1){rec.mr.stop();rec=null;fxHold=true;recTxt.textContent='Saving…'}}
+  else if(fxHold)fx=.82;                                           // hold the peak until the download dialog opens
+  else if(fxT>=0){fxT+=rdt;const d=fxT/FXD;fx=.82*Math.pow(Math.max(0,1-d),2);flash=Math.exp(-d*5);   // dialog opened: flash and release
+    if(d>=1){fxT=-1;fx=flash=0;recBtn.disabled=false;recTxt.textContent='Download video';recBar.style.width='0'}}
   for(const c of cards){
     const x=((c.x-scroll)%LOOP+LOOP*1.5)%LOOP-LOOP/2;               // right to left, wraps off-screen
     if(c!==drag){c.twv+=(-9*Math.sin(c.tw)-1.1*c.twv)*dt;c.tw+=c.twv*dt}
@@ -384,11 +385,14 @@ function frame(now){
   bgMat.uniforms.time.value=time;bgMat.uniforms.boost.value=hovered?.5:0;
   const W=renderer.domElement.width,H=renderer.domElement.height;
   bgMat.uniforms.res.value.set(W,H);fadeMat.uniforms.res.value.set(W,H);bgMat.uniforms.px.value=3*renderer.getPixelRatio();
-  const post=fx>.002||flash>.002;
+  const post=fx>.002||flash>.002,u=postMat.uniforms;
   if(post){if(rt.width!==W||rt.height!==H)rt.setSize(W,H);renderer.setRenderTarget(rt)}
   renderer.autoClear=true;renderer.render(bgScene,bgCam);renderer.autoClear=false;renderer.clearDepth();
   renderer.render(scene,camera);renderer.render(fadeScene,bgCam);
-  if(post){renderer.setRenderTarget(null);const u=postMat.uniforms;u.fx.value=fx;u.flash.value=flash;u.time.value=time;renderer.autoClear=true;renderer.render(postScene,bgCam)}
+  if(post){renderer.setRenderTarget(null);u.time.value=time;
+    if(rec){u.fx.value=0;u.flash.value=0;renderer.autoClear=true;renderer.render(postScene,bgCam);recCtx.drawImage(canvas,0,0);renderer.autoClear=false}   // clean frame -> recording
+    u.fx.value=fx;u.flash.value=flash;renderer.render(postScene,bgCam)}   // blurred frame -> screen
+  else if(rec)recCtx.drawImage(canvas,0,0);
   requestAnimationFrame(frame);
 }
 
