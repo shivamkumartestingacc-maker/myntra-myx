@@ -333,14 +333,15 @@ addEventListener('dragleave',e=>{if(e.relatedTarget||busy)return;drop.classList.
 addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');load(e.dataTransfer.files)});
 
 // ---------- download video: records exactly one full right-to-left loop of the pictures ----------
+const RECW=1280;   // video width cap (px); 30fps @ 3.5 Mbps is about 4 MB for a 8 s loop
 const recCv=document.createElement('canvas'),recCtx=recCv.getContext('2d');   // clean copy of each frame: this is what gets recorded
 const recBtn=document.getElementById('rec'),recBar=recBtn.querySelector('i'),recTxt=document.getElementById('rtxt');
 recBtn.onclick=()=>{
   if(rec||!cards.length)return;
   const type=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
   if(!type){alert('This browser cannot record video.');return}
-  recCv.width=canvas.width;recCv.height=canvas.height;
-  const mr=new MediaRecorder(recCv.captureStream(60),{mimeType:type,videoBitsPerSecond:16e6}),chunks=[];
+  const k=Math.min(1,RECW/canvas.width);recCv.width=Math.round(canvas.width*k/2)*2;recCv.height=Math.round(canvas.height*k/2)*2;   // downscale + even dims keep the file small
+  const mr=new MediaRecorder(recCv.captureStream(30),{mimeType:type,videoBitsPerSecond:3.5e6}),chunks=[];
   mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
   mr.onstop=()=>{const blob=new Blob(chunks,{type}),filename='myx-gallery.'+(type.includes('mp4')?'mp4':'webm');
     const save=async()=>{const dl=window.claude&&claude.use?await claude.use('downloads').catch(()=>null):null;   // inside the Claude artifact viewer
@@ -390,9 +391,9 @@ function frame(now){
   renderer.autoClear=true;renderer.render(bgScene,bgCam);renderer.autoClear=false;renderer.clearDepth();
   renderer.render(scene,camera);renderer.render(fadeScene,bgCam);
   if(post){renderer.setRenderTarget(null);u.time.value=time;
-    if(rec){u.fx.value=0;u.flash.value=0;renderer.autoClear=true;renderer.render(postScene,bgCam);recCtx.drawImage(canvas,0,0);renderer.autoClear=false}   // clean frame -> recording
+    if(rec){u.fx.value=0;u.flash.value=0;renderer.autoClear=true;renderer.render(postScene,bgCam);recCtx.drawImage(canvas,0,0,recCv.width,recCv.height);renderer.autoClear=false}   // clean frame -> recording
     u.fx.value=fx;u.flash.value=flash;renderer.render(postScene,bgCam)}   // blurred frame -> screen
-  else if(rec)recCtx.drawImage(canvas,0,0);
+  else if(rec)recCtx.drawImage(canvas,0,0,recCv.width,recCv.height);
   requestAnimationFrame(frame);
 }
 
