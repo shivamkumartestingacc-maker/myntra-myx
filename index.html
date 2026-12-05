@@ -312,8 +312,10 @@ recBtn.onclick=()=>{
   if(!type){alert('This browser cannot record video.');return}
   const mr=new MediaRecorder(canvas.captureStream(60),{mimeType:type,videoBitsPerSecond:16e6}),chunks=[];
   mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
-  mr.onstop=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(chunks,{type}));
-    a.download='myx-gallery.'+(type.includes('mp4')?'mp4':'webm');a.click();
+  mr.onstop=async()=>{const blob=new Blob(chunks,{type}),filename='myx-gallery.'+(type.includes('mp4')?'mp4':'webm');
+    const dl=window.claude&&claude.use?await claude.use('downloads').catch(()=>null):null;   // inside the Claude artifact viewer
+    if(dl){try{await dl.save({filename,data:blob})}catch(e){if(e&&e.code!=='declined')alert('Could not save the video here: '+(e.message||e.code))}}
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click()}
     recBtn.disabled=false;recTxt.textContent='⬇ Download video';recBar.style.width='0'};
   hovered=drag=null;for(const c of cards){c.tw=c.twv=0}
   rec={mr,s0:scroll};recBtn.disabled=true;mr.start();
