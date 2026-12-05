@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>MYX Ribbon Gallery</title>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;900&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#030304;--rb:linear-gradient(90deg,#ff2d87,#ff7a2b,#d4ff3a,#19d3c5,#2f6bff,#8b3dff,#ff2d87)}
 html,body{height:100%;margin:0;background:var(--bg);overflow:hidden;font-family:Unbounded,system-ui,sans-serif;color:#fff}
@@ -17,46 +17,49 @@ input{display:none}
 .edge.x{-webkit-mask:linear-gradient(90deg,#000,transparent 13%,transparent 87%,#000);mask:linear-gradient(90deg,#000,transparent 13%,transparent 87%,#000)}
 .edge.y{-webkit-mask:linear-gradient(180deg,#000,transparent 11%,transparent 89%,#000);mask:linear-gradient(180deg,#000,transparent 11%,transparent 89%,#000)}
 
-/* upload card: photo stack fans out on drag, sinks into a glass pocket while loading */
-#drop{position:fixed;left:50%;top:50%;z-index:3;width:min(330px,74vw);padding:26px 22px 24px;box-sizing:border-box;transform:translate(-50%,-50%) rotate(-1.2deg);
-  display:flex;flex-direction:column;align-items:center;gap:8px;cursor:pointer;border-radius:20px;text-align:center;
-  background:rgba(14,14,20,.55);backdrop-filter:blur(18px) saturate(1.3);-webkit-backdrop-filter:blur(18px) saturate(1.3);
-  border:1px solid rgba(255,255,255,.14);box-shadow:0 30px 80px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08);
-  transition:transform .45s cubic-bezier(.2,.9,.3,1.2),opacity .7s,filter .7s,border-color .3s}
-#drop::before{content:"";position:absolute;inset:-1px;border-radius:inherit;padding:1.5px;background:var(--rb);opacity:0;transition:opacity .3s;
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-#drop:hover,#drop.over{transform:translate(-50%,-50%) rotate(0) scale(1.04)}
-#drop.over::before,#drop.busy::before,#drop.done::before{opacity:1}
-#drop.gone{opacity:0;filter:blur(16px);transform:translate(-50%,-50%) scale(1.12);pointer-events:none}
+/* upload card: dark rounded slab with badge | big count | divider | title + mono caption (after the schedule-card reference) */
+:root{--grot:"Space Grotesk",system-ui,sans-serif;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
+#drop{position:fixed;left:50%;top:50%;z-index:3;width:min(900px,92vw);box-sizing:border-box;transform:translate(-50%,-50%);overflow:hidden;cursor:pointer;
+  display:grid;grid-template-columns:auto 1px 1fr auto;align-items:center;gap:clamp(18px,3vw,42px);padding:clamp(22px,3.4vw,46px) clamp(24px,3.6vw,54px);
+  border-radius:clamp(30px,4.4vw,52px);background:linear-gradient(180deg,#1e1e23,#121216 62%);border:2px solid rgba(255,255,255,.17);
+  box-shadow:0 44px 100px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.3),inset 0 -24px 44px rgba(0,0,0,.28);
+  transition:transform .5s cubic-bezier(.2,.9,.3,1.15),border-color .3s,box-shadow .3s,opacity .7s,filter .7s}
+#drop:hover{border-color:rgba(255,255,255,.5);transform:translate(-50%,-50%) scale(1.012)}
+#drop.over{border-color:#fff;transform:translate(-50%,-50%) scale(1.03);box-shadow:0 44px 100px rgba(0,0,0,.65),0 0 0 6px rgba(255,255,255,.08),inset 0 1px 0 rgba(255,255,255,.5)}
+#drop.gone{opacity:0;filter:blur(18px);transform:translate(-50%,-50%) scale(1.1);pointer-events:none}
 #drop.busy,#drop.done{cursor:default}
-.art{position:relative;width:170px;height:118px;margin-bottom:6px}
-.art i{position:absolute;left:50%;top:44%;width:60px;height:76px;margin:-38px 0 0 -30px;border-radius:9px;border:2px solid rgba(255,255,255,.9);box-sizing:border-box;
-  background:center/cover;box-shadow:0 10px 24px rgba(0,0,0,.45);transition:transform .5s cubic-bezier(.2,.9,.3,1.35),opacity .4s}
-.art i:nth-child(1){background-image:linear-gradient(135deg,#ff2d87,#ff7a2b);transform:translateX(-14px) rotate(-9deg)}
-.art i:nth-child(2){background-image:linear-gradient(135deg,#2f6bff,#19d3c5);transform:translateX(14px) rotate(8deg)}
-.art i:nth-child(3){background-image:linear-gradient(135deg,#d4ff3a,#8b3dff);transform:rotate(0)}
-#drop:hover .art i:nth-child(1),.over .art i:nth-child(1){transform:translate(-44px,4px) rotate(-20deg)}
-#drop:hover .art i:nth-child(2),.over .art i:nth-child(2){transform:translate(44px,4px) rotate(18deg)}
-#drop:hover .art i:nth-child(3),.over .art i:nth-child(3){transform:translateY(-10px) scale(1.06)}
-.busy .art i,.done .art i{animation:sink 1.1s cubic-bezier(.5,0,.3,1) infinite alternate}
+#drop>:not(.fill){position:relative;z-index:1}
+.fill{position:absolute;left:0;right:0;bottom:0;height:calc(var(--p,0)*100%);transition:height .55s cubic-bezier(.3,.8,.3,1);pointer-events:none;background:rgba(255,255,255,.1);opacity:calc(var(--p,0)*30)}
+.fill::before{content:"";position:absolute;left:0;right:0;top:-12px;height:13px;animation:wave 3.2s linear infinite;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='13' viewBox='0 0 90 13'%3E%3Cpath d='M0 13V7Q22 0 45 7T90 7V13Z' fill='%23fff' fill-opacity='.1'/%3E%3C/svg%3E") repeat-x;background-size:90px 13px}
+@keyframes wave{to{background-position-x:-90px}}
+.done .fill{height:100%}
+.lcol{display:flex;flex-direction:column;align-items:flex-start;gap:12px}
+#badge{padding:6px 17px;border-radius:99px;border:1.5px solid #fff;font:700 clamp(11px,1.3vw,14px)/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;transition:background .3s,color .3s,border-color .3s}
+.busy #badge{background:#1a2bff;border-color:#1a2bff}
+.done #badge{background:#d4ff3a;border-color:#d4ff3a;color:#08080a}
+.num{display:flex;align-items:baseline;gap:8px}
+#cnt{font:500 clamp(56px,8.4vw,100px)/.9 var(--grot);letter-spacing:-.04em}
+.num small{font:700 clamp(10px,1.2vw,13px) var(--mono);letter-spacing:.06em;color:#a6a6ae}
+#tot{font:500 clamp(10px,1.25vw,14px) var(--mono);letter-spacing:.07em;color:#8b8b94;text-transform:uppercase}
+.vr{align-self:stretch;background:rgba(255,255,255,.14)}
+#ttl{display:block;white-space:nowrap;font:700 clamp(24px,3.7vw,42px)/1.05 var(--grot);letter-spacing:-.025em}
+#sub{display:block;margin-top:clamp(10px,1.6vw,18px);font:500 clamp(11px,1.55vw,17.5px)/1.55 var(--mono);letter-spacing:.045em;text-transform:uppercase;color:#9a9aa3}
+#sub b{color:#fff;font-weight:700}
+.art{position:relative;width:110px;height:104px}
+.art i{position:absolute;left:50%;top:48%;width:54px;height:68px;margin:-34px 0 0 -27px;border-radius:9px;border:2px solid rgba(255,255,255,.92);box-sizing:border-box;background:center/cover;
+  box-shadow:0 10px 24px rgba(0,0,0,.5);transition:transform .5s cubic-bezier(.2,.9,.3,1.35)}
+.art i:nth-child(1){background-image:linear-gradient(135deg,#ff2d87,#ff7a2b);transform:translateX(-12px) rotate(-9deg)}
+.art i:nth-child(2){background-image:linear-gradient(135deg,#2f6bff,#19d3c5);transform:translateX(12px) rotate(8deg)}
+.art i:nth-child(3){background-image:linear-gradient(135deg,#d4ff3a,#8b3dff)}
+#drop:hover .art i:nth-child(1),.over .art i:nth-child(1){transform:translate(-26px,3px) rotate(-18deg)}
+#drop:hover .art i:nth-child(2),.over .art i:nth-child(2){transform:translate(26px,3px) rotate(16deg)}
+#drop:hover .art i:nth-child(3),.over .art i:nth-child(3){transform:translateY(-8px) scale(1.06)}
+.busy .art i{animation:bob 1.1s ease-in-out infinite alternate}
 .busy .art i:nth-child(1){animation-delay:-.2s}.busy .art i:nth-child(2){animation-delay:-.5s}
-.done .art i{animation:none;transform:translateY(34px) scale(.8)!important;opacity:.0}
-@keyframes sink{0%{transform:translateY(-14px) rotate(-4deg)}100%{transform:translateY(26px) rotate(3deg) scale(.86)}}
-.pocket{position:absolute;left:50%;bottom:0;width:132px;height:62px;margin-left:-66px;border-radius:12px 12px 14px 14px;box-sizing:border-box;
-  background:linear-gradient(180deg,rgba(255,255,255,.22),rgba(255,255,255,.06));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
-  border:1px solid rgba(255,255,255,.25);display:flex;align-items:flex-end;padding:0 0 9px 12px;font-size:9.5px;line-height:1.3;text-align:left;
-  opacity:0;transform:translateY(18px) scale(.9);transition:opacity .4s,transform .5s cubic-bezier(.2,.9,.3,1.3)}
-.pocket::before{content:"";position:absolute;left:10px;right:10px;top:-1px;height:3px;border-radius:3px;background:var(--rb);background-size:200% 100%;animation:flow 2s linear infinite}
-.pocket b{display:block;font-weight:600;font-size:11px}
-.busy .pocket,.done .pocket{opacity:1;transform:none}
-@keyframes flow{to{background-position:-200% 0}}
-#ttl{font-weight:900;font-size:19px;letter-spacing:.02em;background:var(--rb);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:flow 6s linear infinite;
-  display:flex;align-items:center;gap:8px}
-.busy #ttl::before{content:"";width:13px;height:13px;border-radius:50%;background:conic-gradient(#ff2d87,#8b3dff,transparent);
-  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 0);mask:radial-gradient(farthest-side,transparent calc(100% - 2.5px),#000 0);animation:spin .8s linear infinite}
-@keyframes spin{to{transform:rotate(1turn)}}
-#sub{font-size:10.5px;line-height:1.6;opacity:.6}
-#sub u{text-decoration:none;color:#ff7ac0}
+@keyframes bob{0%{transform:translateY(-8px) rotate(-4deg)}100%{transform:translateY(8px) rotate(4deg)}}
+@media (max-width:680px){#drop{grid-template-columns:auto 1px 1fr}.art{display:none}}
+@media (max-width:460px){#drop{grid-template-columns:1fr;gap:16px}.vr{display:none}}
 
 /* bottom bar: translucent pill (secondary) + chunky 3D gradient CTA (primary), styled after the reference */
 .bar{position:fixed;left:50%;bottom:24px;z-index:2;display:flex;flex-direction:column;align-items:center;gap:16px;transform:translate(-50%,30px);opacity:0;pointer-events:none;transition:opacity .6s .4s,transform .6s .4s}
@@ -84,9 +87,11 @@ input{display:none}
 <canvas id="gl" tabindex="0" aria-label="Ribbon photo gallery"></canvas>
 <div class="edge x"></div><div class="edge y"></div>
 <label id="drop">
-  <div class="art"><i></i><i></i><i></i><div class="pocket"><span><b id="cnt">0 / 0</b>images imported</span></div></div>
-  <span id="ttl">Upload images</span>
-  <span id="sub">Drag &amp; drop your photos, or <u>click to select</u><br>JPG · PNG · WEBP</span>
+  <div class="fill"></div>
+  <div class="lcol"><span id="badge">Upload</span><div class="num"><span id="cnt">0</span><small>IMGS</small></div><span id="tot">JPG · PNG · WEBP</span></div>
+  <div class="vr"></div>
+  <div class="rcol"><span id="ttl">Upload images</span><span id="sub"><b>DRAG &amp; DROP YOUR PHOTOS</b><br>OR CLICK TO SELECT</span></div>
+  <div class="art"><i></i><i></i><i></i></div>
   <input id="file" type="file" accept="image/*" multiple>
 </label>
 <div class="bar" id="bar">
@@ -246,13 +251,13 @@ const bgMat=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrit
   void main(){vec2 cell=floor(gl_FragCoord.xy/px),uv=cell*px/res,asp=vec2(res.x/res.y,1.);
     float f=.5+.25*sin(uv.x*3.1+time*.11)*sin(uv.y*2.3-time*.09)+.25*sin((uv.x+uv.y)*4.7-time*.07);
     f*=.25+.75*pow(1.-uv.y,1.6);
-    f+=.55*exp(-length((uv-mouse)*asp)*5.)*(.6+boost);
+    f+=.4*exp(-length((uv-mouse)*asp)*5.)*(.6+boost);
     float sr=shock<0.?0.:exp(-pow((length((uv-spos)*asp)-shock)*9.,2.))*max(0.,1.-shock*.6);
-    f=f*(.45+.5*boost)+sr*1.1;
+    f=f*(.3+.4*boost)+sr*1.1;
     float on=step(b8(cell)*.98+.01,f);
     float dotm=step(length(fract(gl_FragCoord.xy/px)-.5),.36);
     vec3 c=texture2D(grad,vec2(fract(uv.x*.55+uv.y*.35-time*.02),.5)).rgb;
-    gl_FragColor=vec4(c,clamp(on*dotm*(.22+.3*boost+sr*.6),0.,1.));}`});
+    gl_FragColor=vec4(c,clamp(on*dotm*(.14+.2*boost+sr*.5),0.,1.));}`});
 bgScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),bgMat));
 // edge fade drawn in WebGL too, so the downloaded video gets the same soft edges as the page
 const fadeMat=new THREE.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,uniforms:{res:{value:new THREE.Vector2(1,1)}},
@@ -303,26 +308,26 @@ addEventListener('pointerleave',()=>{hovered=null});
 function shock(x,y){shockT=0;shockW.set(world.x,world.y);bgMat.uniforms.spos.value.set(x/innerWidth,1-y/innerHeight)}
 
 // ---------- upload flow ----------
-const drop=document.getElementById('drop'),bar=document.getElementById('bar'),ttl=document.getElementById('ttl'),sub=document.getElementById('sub'),cnt=document.getElementById('cnt');
-const tiles=drop.querySelectorAll('.art i'),SUB0=sub.innerHTML;let busy=false;
+const drop=document.getElementById('drop'),bar=document.getElementById('bar'),ttl=document.getElementById('ttl'),sub=document.getElementById('sub'),cnt=document.getElementById('cnt'),tot=document.getElementById('tot'),badge=document.getElementById('badge');
+const tiles=drop.querySelectorAll('.art i'),SUB0=sub.innerHTML,TOT0=tot.textContent;let busy=false;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function load(files){
   const imgs=[...files].filter(f=>f.type.startsWith('image/'));if(!imgs.length||busy)return;busy=true;
   const urls=imgs.map(f=>URL.createObjectURL(f));
   tiles.forEach((t,i)=>{if(urls[i])t.style.backgroundImage=`url("${urls[i]}")`});   // the stack shows your own photos
-  drop.className='busy';ttl.textContent='Uploading images';sub.textContent='Hang on, weaving them into the ribbons';
-  let n=0;cnt.textContent=`0 / ${urls.length}`;
-  const texs=(await Promise.all(urls.map(u=>new Promise(res=>new THREE.TextureLoader().load(u,t=>{t.anisotropy=8;cnt.textContent=`${++n} / ${urls.length}`;res(t)},undefined,()=>res(null))))))
+  drop.className='busy';badge.textContent='Uploading';ttl.textContent='Weaving them in';sub.innerHTML='<b>HANG ON</b><br>BLENDING PHOTOS INTO THE RIBBONS';
+  let n=0;cnt.textContent='0';tot.textContent=`OF ${urls.length}`;drop.style.setProperty('--p',0);
+  const texs=(await Promise.all(urls.map(u=>new Promise(res=>new THREE.TextureLoader().load(u,t=>{t.anisotropy=8;n++;cnt.textContent=n;drop.style.setProperty('--p',n/urls.length);res(t)},undefined,()=>res(null))))))
     .filter(Boolean);
   await wait(500);
-  drop.className='done';ttl.textContent='Import successful';sub.textContent=`${texs.length} image${texs.length===1?'':'s'} ready`;
+  drop.className='done';badge.textContent='Done';ttl.textContent='Import successful';sub.innerHTML=`<b>${texs.length} IMAGE${texs.length===1?'':'S'} READY</b><br>ENJOY THE FLOW`;
   await wait(900);
   drop.className='gone';
   const t0=time+.2;texs.forEach((t,i)=>addCard(t,t0+i*.14));layout();
   bar.classList.add('on');shock(innerWidth/2,innerHeight/2);
   busy=false;
 }
-function reset(){if(busy)return;drop.className='';ttl.textContent='Upload images';sub.innerHTML=SUB0;tiles.forEach(t=>t.style.backgroundImage='')}
+function reset(){if(busy)return;drop.className='';badge.textContent='Upload';ttl.textContent='Upload images';sub.innerHTML=SUB0;cnt.textContent='0';tot.textContent=TOT0;drop.style.setProperty('--p',0);tiles.forEach(t=>t.style.backgroundImage='')}
 document.getElementById('file').onchange=e=>{load(e.target.files);e.target.value=''};
 document.getElementById('file2').onchange=e=>{reset();load(e.target.files);e.target.value=''};
 addEventListener('dragover',e=>{e.preventDefault();if(!busy){if(drop.className==='gone')reset();drop.classList.add('over')}});
